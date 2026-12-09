@@ -210,7 +210,7 @@ $("authForm").addEventListener("submit", async e => {
 
 async function loadMembers() {
   const { data, error } = await sb.from("members").select("*").order("full_name", { ascending: true });
-  if (error) { $("grid").innerHTML = ""; $("count").textContent = "Could not load the directory: " + error.message; return; }
+  if (error) { members = []; $("grid").innerHTML = ""; $("count").textContent = "Could not load the directory: " + error.message + ". Please refresh the page."; return false; }
   members = data || [];
   me = members.find(m => m.id === session.user.id) || null;
   const paths = members.map(m => m.photo_path).filter(p => p && !photoUrls[p]);
@@ -218,6 +218,7 @@ async function loadMembers() {
     const { data: urls } = await sb.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 12);
     for (const u of urls || []) if (u.signedUrl) photoUrls[u.path] = u.signedUrl;
   }
+  return true;
 }
 
 function renderDir() {
@@ -319,7 +320,7 @@ $("navOut").onclick = async () => { await sb.auth.signOut(); };
 
 let session = null, booted = false;
 async function enter() {
-  await loadMembers();
+  if (!(await loadMembers())) { show("vDir"); return; }
   const incomplete = !me || !me.business;
   if (incomplete) { fillMe(); show("vMe"); msg($("meMsg"), "Welcome. Add your business details and a photo, then press Save.", "good"); }
   else { renderDir(); show("vDir"); }
@@ -327,7 +328,8 @@ async function enter() {
 sb.auth.onAuthStateChange((event, s) => {
   const was = session && session.user.id;
   session = s;
-  if (!s) { members = []; me = null; photoUrls = {}; setMode(false); show("vAuth"); return; }
+  if (!s) { members = []; me = null; photoUrls = {}; $("grid").innerHTML = ""; $("count").textContent = ""; $("search").value = ""; setMode(false); show("vAuth"); return; }
+  clearMsg($("authMsg"));
   if (!booted || was !== s.user.id) { booted = true; setTimeout(enter, 0); }
 });
 setMode(false);
