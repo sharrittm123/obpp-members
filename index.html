@@ -11,24 +11,27 @@
 /* VOICE: plain, warm, unhurried; built for busy owners who are not technical.
    IDEA: the member roster a referral group hands round the table.
    PICTURE: the directory itself, a grid of member cards with photos.
-   COLOUR and TYPE: white ground, near-black ink, oak brown accent; Hanken Grotesk.
+   COLOUR and TYPE: the group's red and black: black top bar, white ground, red actions; Hanken Grotesk.
    LAYOUT: one top bar, one column of content up to 1100px, big tap targets. */
 :root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#141210);--panel:light-dark(#f6f3ef,#1f1b18);--ink:light-dark(#1b1714,#f2ede7);
-  --soft:light-dark(#5d544c,#b9afa4);--line:light-dark(#e2dbd2,#36302a);--oak:light-dark(#7a4a24,#d39a66);
-  --oakink:light-dark(#ffffff,#1b1714);--bad:light-dark(#a3261b,#ff8a7d);--good:light-dark(#2f6a2a,#8fd487)}
+  --bg:light-dark(#ffffff,#0d0d0d);--panel:light-dark(#f5f5f5,#1a1a1a);--ink:light-dark(#111111,#f2f2f2);
+  --soft:light-dark(#555555,#b3b3b3);--line:light-dark(#e0e0e0,#333333);--oak:light-dark(#c8102e,#ff4d5e);
+  --oakink:#ffffff;--btn:light-dark(#c8102e,#d71a35);--bar:#000000;
+  --bad:light-dark(#a3101f,#ff8a8a);--good:light-dark(#2f6a2a,#8fd487)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 a{color:var(--oak)}
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);border-bottom:3px solid var(--oak)}
-.brand{font-weight:800;font-size:20px;line-height:1.1}.brand small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);background:var(--bar);color:#fff;border-bottom:5px solid #c8102e}
+.brand{font-weight:800;font-size:20px;line-height:1.1}.brand small{display:block;font-weight:500;font-size:14px;color:#ff5a6b}
+header button.ghost{color:#fff;border-color:#5a5a5a}header button.ghost:hover{border-color:#ff4d5e;color:#fff}
+header button:focus-visible{outline-color:#ff4d5e}
 nav{display:flex;flex-wrap:wrap;gap:8px}
 main{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
 h1{font-size:clamp(28px,5vw,40px);line-height:1.08;margin:0 0 8px;text-wrap:balance}
 h2{font-size:22px;margin:0 0 6px}
 p.lead{color:var(--soft);margin:0 0 24px;max-width:60ch}
-button,.btn{font:inherit;font-weight:700;min-height:46px;padding:10px 18px;border-radius:10px;border:2px solid var(--oak);background:var(--oak);color:var(--oakink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button,.btn{font:inherit;font-weight:700;min-height:46px;padding:10px 18px;border-radius:10px;border:2px solid var(--btn);background:var(--btn);color:var(--oakink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 button.ghost{background:transparent;color:var(--oak)}
 button:disabled{opacity:.6;cursor:wait}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--oak);outline-offset:2px}
