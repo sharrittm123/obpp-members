@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oak Brook Power Partners | Members</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, warm, unhurried; built for busy owners who are not technical.
+   IDEA: the member roster a referral group hands round the table.
+   PICTURE: the directory itself, a grid of member cards with photos.
+   COLOUR and TYPE: white ground, near-black ink, oak brown accent; Hanken Grotesk.
+   LAYOUT: one top bar, one column of content up to 1100px, big tap targets. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#141210);--panel:light-dark(#f6f3ef,#1f1b18);--ink:light-dark(#1b1714,#f2ede7);
+  --soft:light-dark(#5d544c,#b9afa4);--line:light-dark(#e2dbd2,#36302a);--oak:light-dark(#7a4a24,#d39a66);
+  --oakink:light-dark(#ffffff,#1b1714);--bad:light-dark(#a3261b,#ff8a7d);--good:light-dark(#2f6a2a,#8fd487)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--oak)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);border-bottom:3px solid var(--oak)}
+.brand{font-weight:800;font-size:20px;line-height:1.1}.brand small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+main{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.08;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+p.lead{color:var(--soft);margin:0 0 24px;max-width:60ch}
+button,.btn{font:inherit;font-weight:700;min-height:46px;padding:10px 18px;border-radius:10px;border:2px solid var(--oak);background:var(--oak);color:var(--oakink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.ghost{background:transparent;color:var(--oak)}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--oak);outline-offset:2px}
+form.card{max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,4vw,32px)}
+label{display:block;font-weight:700;margin:16px 0 6px}
+label span{font-weight:400;color:var(--soft)}
+input,textarea{width:100%;font:inherit;font-size:17px;padding:11px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.msg{margin:16px 0 0;padding:10px 14px;border-radius:9px;font-weight:500}
+.msg.bad{background:light-dark(#fbe9e7,#3a1a16);color:var(--bad)}.msg.good{background:light-dark(#e8f3e6,#172a15);color:var(--good)}
+.switch{margin-top:18px;color:var(--soft)}
+.switch button{background:none;border:0;color:var(--oak);padding:0;min-height:0;text-decoration:underline;font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
+.tools input{max-width:360px}
+.count{color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.member{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.who{display:flex;gap:14px;align-items:center}
+.photo{width:76px;height:76px;border-radius:50%;object-fit:cover;flex:none;background:var(--line);display:grid;place-items:center;font-weight:800;font-size:26px;color:var(--soft)}
+.name{font-weight:800;font-size:19px;line-height:1.2}.biz{color:var(--soft);font-weight:500}
+.me{font-size:13px;font-weight:700;color:var(--oak)}
+.contact{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:16px}
+.contact li{overflow-wrap:anywhere}.contact b{display:inline-block;width:4.6em;color:var(--soft);font-weight:500}
+.bio{margin:0;font-size:16px;white-space:pre-line}
+.photoedit{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.photoedit .photo{width:110px;height:110px}
+.empty{padding:28px;border:2px dashed var(--line);border-radius:14px;color:var(--soft)}
+.hidden{display:none!important}
+.note{font-size:15px;color:var(--soft)}
+@media(max-width:600px){header{padding:12px 16px}nav{width:100%}nav button{flex:1}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Oak Brook Power Partners<small>Member portal</small></div>
+  <nav id="nav" class="hidden">
+    <button class="ghost" id="navDir" type="button">Member directory</button>
+    <button class="ghost" id="navMe" type="button">My profile</button>
+    <button class="ghost" id="navOut" type="button">Log out</button>
+  </nav>
+</header>
+<main>
+  <p id="loading">Loading...</p>
+
+  <section id="vAuth" class="hidden">
+    <h1 id="authTitle">Member log in</h1>
+    <p class="lead" id="authLead">Log in to see the member directory and keep your own profile up to date.</p>
+    <form class="card" id="authForm" novalidate>
+      <div id="signupOnly" class="hidden">
+        <label for="aName">Your full name</label>
+        <input id="aName" autocomplete="name">
+        <label for="aCode">Group join code <span>(Michel shares this at the meeting)</span></label>
+        <input id="aCode" autocomplete="off" autocapitalize="characters">
+      </div>
+      <label for="aEmail">Email</label>
+      <input id="aEmail" type="email" autocomplete="email" required>
+      <label for="aPass">Password <span id="passHint" class="hidden">(at least 8 characters)</span></label>
+      <input id="aPass" type="password" autocomplete="current-password" required>
+      <div class="row"><button id="authBtn" type="submit">Log in</button></div>
+      <p id="authMsg" class="msg hidden" role="alert"></p>
+      <p class="switch" id="switchLine">New member? <button type="button" id="toSignup">Create an account</button></p>
+      <p class="switch note" id="forgotLine">Forgot your password? Ask Michel and she will reset it for you.</p>
+    </form>
+  </section>
+
+  <section id="vDir" class="hidden">
+    <h1>Member directory</h1>
+    <p class="lead">Everyone in the group, with how to reach them. Only logged-in members can see this page.</p>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search by name, business or keyword" aria-label="Search members">
+      <span class="count" id="count"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="vMe" class="hidden">
+    <h1>My profile</h1>
+    <p class="lead">This is what other members see in the directory. Only you can change it.</p>
+    <form class="card" id="meForm" novalidate>
+      <div class="photoedit">
+        <div id="mePhoto" class="photo" aria-hidden="true"></div>
+        <div>
+          <label for="mePhotoFile" style="margin-top:0">Your photo <span>(a clear headshot works best)</span></label>
+          <input id="mePhotoFile" type="file" accept="image/*">
+        </div>
+      </div>
+      <label for="mName">Full name</label><input id="mName" autocomplete="name" maxlength="120">
+      <label for="mBiz">Business name</label><input id="mBiz" autocomplete="organization" maxlength="160">
+      <label for="mPhone">Phone</label><input id="mPhone" type="tel" autocomplete="tel" maxlength="40">
+      <label for="mEmail">Email shown to members</label><input id="mEmail" type="email" autocomplete="email" maxlength="200">
+      <label for="mWeb">Website</label><input id="mWeb" type="url" placeholder="www.yourbusiness.com" maxlength="300">
+      <label for="mBio">Short bio <span>(what you do and who makes a good referral for you)</span></label>
+      <textarea id="mBio" maxlength="600"></textarea>
+      <p class="note"><span id="bioLeft">600</span> characters left</p>
+      <div class="row"><button id="saveBtn" type="submit">Save my profile</button><button class="ghost" type="button" id="cancelMe">Back to directory</button></div>
+      <p id="meMsg" class="msg hidden" role="status"></p>
+    </form>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+<script>
+{
+const SUPABASE_URL = "https://ezzrhuyuvjeqkaekouqw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_84btgMOv23pG6Tp15liUCg_r6oXdcUZ";
+const BUCKET = "member-photos";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let me = null, members = [], photoUrls = {}, signup = false;
+
+const show = v => {
+  for (const id of ["loading","vAuth","vDir","vMe"]) $(id).classList.toggle("hidden", id !== v);
+  $("nav").classList.toggle("hidden", v === "vAuth" || v === "loading");
+  window.scrollTo(0, 0);
+};
+const msg = (el, text, kind) => { el.textContent = text; el.className = "msg " + kind; };
+const clearMsg = el => el.className = "msg hidden";
+const initials = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
+const webHref = w => { w = (w || "").trim(); if (!w) return ""; return /^https?:\/\//i.test(w) ? w : "https://" + w; };
+const telHref = p => "tel:" + (p || "").replace(/[^0-9+]/g, "");
+
+function photoEl(m, cls) {
+  const url = m.photo_path && photoUrls[m.photo_path];
+  if (url) { const i = document.createElement("img"); i.className = cls; i.src = url; i.alt = "Photo of " + (m.full_name || "member"); return i; }
+  const d = document.createElement("div"); d.className = cls; d.textContent = initials(m.full_name); d.setAttribute("aria-hidden", "true"); return d;
+}
+
+function setMode(isSignup) {
+  signup = isSignup;
+  $("signupOnly").classList.toggle("hidden", !signup);
+  $("passHint").classList.toggle("hidden", !signup);
+  $("forgotLine").classList.toggle("hidden", signup);
+  $("authTitle").textContent = signup ? "Create your member account" : "Member log in";
+  $("authLead").textContent = signup ? "Takes a minute. After this you can add your photo and contact details." : "Log in to see the member directory and keep your own profile up to date.";
+  $("authBtn").textContent = signup ? "Create my account" : "Log in";
+  $("aPass").autocomplete = signup ? "new-password" : "current-password";
+  $("switchLine").innerHTML = "";
+  const b = document.createElement("button"); b.type = "button";
+  b.textContent = signup ? "Log in instead" : "Create an account";
+  b.onclick = () => { setMode(!signup); clearMsg($("authMsg")); };
+  $("switchLine").append(signup ? "Already a member? " : "New member? ", b);
+}
+
+function friendly(err) {
+  const t = (err && err.message) || String(err);
+  if (/join code/i.test(t) || /Database error saving new user/i.test(t)) return "That group join code is not correct. Check with Michel for the current code.";
+  if (/Invalid login/i.test(t)) return "That email and password do not match. Try again, or ask Michel to reset your password.";
+  if (/already registered|already been registered/i.test(t)) return "There is already an account for that email. Use Log in instead.";
+  if (/Password should be/i.test(t)) return "Please choose a password of at least 8 characters.";
+  if (/Email not confirmed/i.test(t)) return "Your email is not confirmed yet. Ask Michel to confirm your account.";
+  if (/valid email|invalid format/i.test(t)) return "Please enter a valid email address.";
+  return "Something went wrong: " + t;
+}
+
+$("authForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("aEmail").value.trim(), password = $("aPass").value;
+  const btn = $("authBtn"); clearMsg($("authMsg"));
+  if (!email || !password) return msg($("authMsg"), "Please enter your email and password.", "bad");
+  if (signup) {
+    const name = $("aName").value.trim(), code = $("aCode").value.trim().toUpperCase();
+    if (!name) return msg($("authMsg"), "Please enter your full name.", "bad");
+    if (!code) return msg($("authMsg"), "Please enter the group join code.", "bad");
+    if (password.length < 8) return msg($("authMsg"), "Please choose a password of at least 8 characters.", "bad");
+    btn.disabled = true;
+    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name, join_code: code } } });
+    btn.disabled = false;
+    if (error) return msg($("authMsg"), friendly(error), "bad");
+    if (!data.session) return msg($("authMsg"), "Account created. Check your email for a confirmation link, then come back and log in.", "good");
+  } else {
+    btn.disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    btn.disabled = false;
+    if (error) return msg($("authMsg"), friendly(error), "bad");
+  }
+  $("aPass").value = "";
+});
+
+async function loadMembers() {
+  const { data, error } = await sb.from("members").select("*").order("full_name", { ascending: true });
+  if (error) { $("grid").innerHTML = ""; $("count").textContent = "Could not load the directory: " + error.message; return; }
+  members = data || [];
+  me = members.find(m => m.id === session.user.id) || null;
+  const paths = members.map(m => m.photo_path).filter(p => p && !photoUrls[p]);
+  if (paths.length) {
+    const { data: urls } = await sb.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 12);
+    for (const u of urls || []) if (u.signedUrl) photoUrls[u.path] = u.signedUrl;
+  }
+}
+
+function renderDir() {
+  const q = $("search").value.trim().toLowerCase();
+  const list = members.filter(m => !q || [m.full_name, m.business, m.bio, m.email, m.website].join(" ").toLowerCase().includes(q));
+  const grid = $("grid"); grid.innerHTML = "";
+  $("count").textContent = list.length + (list.length === 1 ? " member" : " members");
+  if (!list.length) { const d = document.createElement("div"); d.className = "empty"; d.textContent = q ? "No members match that search." : "No members yet."; grid.append(d); return; }
+  for (const m of list) {
+    const card = document.createElement("article"); card.className = "member";
+    const who = document.createElement("div"); who.className = "who";
+    who.append(photoEl(m, "photo"));
+    const t = document.createElement("div");
+    const n = document.createElement("div"); n.className = "name"; n.textContent = m.full_name || "New member";
+    const b = document.createElement("div"); b.className = "biz"; b.textContent = m.business || "";
+    t.append(n, b);
+    if (m.id === session.user.id) { const y = document.createElement("div"); y.className = "me"; y.textContent = "This is you"; t.append(y); }
+    who.append(t); card.append(who);
+    const ul = document.createElement("ul"); ul.className = "contact";
+    const add = (label, text, href) => {
+      if (!text) return;
+      const li = document.createElement("li"); const k = document.createElement("b"); k.textContent = label; li.append(k);
+      const a = document.createElement("a"); a.textContent = text; a.href = href;
+      if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; }
+      li.append(a); ul.append(li);
+    };
+    add("Phone", m.phone, telHref(m.phone));
+    add("Email", m.email, "mailto:" + m.email);
+    add("Website", m.website, webHref(m.website));
+    if (ul.children.length) card.append(ul);
+    if (m.bio) { const p = document.createElement("p"); p.className = "bio"; p.textContent = m.bio; card.append(p); }
+    grid.append(card);
+  }
+}
+
+function fillMe() {
+  const m = me || {};
+  $("mName").value = m.full_name || ""; $("mBiz").value = m.business || ""; $("mPhone").value = m.phone || "";
+  $("mEmail").value = m.email || session.user.email || ""; $("mWeb").value = m.website || ""; $("mBio").value = m.bio || "";
+  $("bioLeft").textContent = 600 - $("mBio").value.length;
+  $("mePhotoFile").value = "";
+  $("mePhoto").replaceWith(Object.assign(photoEl(m, "photo"), { id: "mePhoto" }));
+  clearMsg($("meMsg"));
+}
+
+function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 600, s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("Could not read that photo.")), "image/jpeg", 0.86);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file is not a photo this browser can read. Try a JPG or PNG.")); };
+    img.src = url;
+  });
+}
+
+$("mBio").addEventListener("input", () => $("bioLeft").textContent = 600 - $("mBio").value.length);
+$("mePhotoFile").addEventListener("change", () => {
+  const f = $("mePhotoFile").files[0]; if (!f) return;
+  const i = document.createElement("img"); i.className = "photo"; i.id = "mePhoto"; i.alt = "New photo preview"; i.src = URL.createObjectURL(f);
+  $("mePhoto").replaceWith(i);
+});
+
+$("meForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("saveBtn"); btn.disabled = true; msg($("meMsg"), "Saving...", "good");
+  try {
+    const uid = session.user.id;
+    const row = { id: uid, full_name: $("mName").value.trim(), business: $("mBiz").value.trim(), phone: $("mPhone").value.trim(),
+      email: $("mEmail").value.trim(), website: $("mWeb").value.trim(), bio: $("mBio").value.trim() };
+    if (!row.full_name) throw new Error("Please enter your name.");
+    const file = $("mePhotoFile").files[0];
+    const oldPath = me && me.photo_path;
+    if (file) {
+      const blob = await resizeImage(file);
+      const path = uid + "/photo-" + Date.now() + ".jpg";
+      const { error: upErr } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (upErr) throw upErr;
+      row.photo_path = path;
+    }
+    const { error } = await sb.from("members").upsert(row);
+    if (error) throw error;
+    if (file && oldPath) await sb.storage.from(BUCKET).remove([oldPath]);
+    await loadMembers(); fillMe(); renderDir();
+    msg($("meMsg"), "Saved. Your profile is updated in the directory.", "good");
+  } catch (err) {
+    msg($("meMsg"), friendly(err), "bad");
+  } finally { btn.disabled = false; }
+});
+
+$("search").addEventListener("input", renderDir);
+$("navDir").onclick = $("cancelMe").onclick = () => { renderDir(); show("vDir"); };
+$("navMe").onclick = () => { fillMe(); show("vMe"); };
+$("navOut").onclick = async () => { await sb.auth.signOut(); };
+
+let session = null, booted = false;
+async function enter() {
+  await loadMembers();
+  const incomplete = !me || !me.business;
+  if (incomplete) { fillMe(); show("vMe"); msg($("meMsg"), "Welcome. Add your business details and a photo, then press Save.", "good"); }
+  else { renderDir(); show("vDir"); }
+}
+sb.auth.onAuthStateChange((event, s) => {
+  const was = session && session.user.id;
+  session = s;
+  if (!s) { members = []; me = null; photoUrls = {}; setMode(false); show("vAuth"); return; }
+  if (!booted || was !== s.user.id) { booted = true; setTimeout(enter, 0); }
+});
+setMode(false);
+sb.auth.getSession().then(({ data }) => { if (!data.session) show("vAuth"); });
+}
+</script>
+</body>
+</html>
