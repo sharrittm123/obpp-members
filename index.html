@@ -75,7 +75,7 @@ form.card select{width:100%;font:inherit;font-size:17px;min-height:46px;padding:
 .visit{font-size:14px;color:var(--soft)}
 .flag{align-self:flex-start;background:var(--btn);color:#fff;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
 button.flag{min-height:32px;padding:4px 12px;border:0;font-size:13px;gap:4px}
-.flag.done{background:var(--line);color:var(--ink)}
+.applystate{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .visits{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px;color:var(--soft)}
 .visits b{color:var(--ink);font-weight:700}
 .editvisits{font-size:16px;gap:8px}.editvisits li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
@@ -449,7 +449,8 @@ async function loadGuests() {
   guests = data || [];
   invites = {};
   if (isAdmin()) {
-    const { data: inv } = await sb.from("application_invites").select("*");
+    // Latest application email per guest (skipped ones are older visits entered together).
+    const { data: inv } = await sb.from("application_invites").select("*").neq("status", "skipped").order("requested_at", { ascending: true });
     for (const i of inv || []) invites[i.guest_id] = i;
   }
   const inds = [...new Map(guests.map(g => [indKey(g), (g.industry || "").trim()])).values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
@@ -471,7 +472,7 @@ function fillGuestGroups() {
 function guestCard(g) {
   const card = document.createElement("article"); card.className = "member";
   const n = document.createElement("div"); n.className = "name"; n.textContent = fullName(g); card.append(n);
-  if ((g.guest_visits || []).length >= 2) card.append(applyFlag(g));
+  const af = applyFlag(g); if (af) card.append(af);
   if (g.business) { const b = document.createElement("div"); b.className = "biz"; b.textContent = g.business; card.append(b); }
   const ind = document.createElement("div"); ind.className = "indus"; ind.textContent = g.industry; card.append(ind);
   const vs = visitsOf(g);
@@ -499,36 +500,44 @@ function guestCard(g) {
   return card;
 }
 
-// Ready to apply: a label for members; for the admin, a button that asks for an invite draft.
+// Every new visit queues an application email (database trigger); a helper on Michel's Mac
+// drafts it in her Fastmail Drafts. Members see "Ready to apply" at 2+ visits. Michel also
+// sees where the latest application email stands, and can retry one that failed.
 function applyFlag(g) {
+  const n = (g.guest_visits || []).length;
+  const ready = () => { const f = document.createElement("div"); f.className = "flag"; f.textContent = "Ready to apply"; return f; };
+  if (!isAdmin()) return n >= 2 ? ready() : null;
   const inv = invites[g.id];
-  if (!isAdmin()) { const f = document.createElement("div"); f.className = "flag"; f.textContent = "Ready to apply"; return f; }
-  if (inv && inv.status !== "error") {
-    const f = document.createElement("div"); f.className = "flag done";
-    const when = new Date(inv.status === "drafted" ? inv.drafted_at : inv.requested_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    f.textContent = inv.status === "drafted" ? "Invite drafted " + when + ": check Fastmail Drafts" : "Invite requested " + when + ": draft coming";
-    return f;
+  if (n < 2 && !inv) return null;
+  const box = document.createElement("div"); box.className = "applystate";
+  if (n >= 2) box.append(ready());
+  if (inv) {
+    if (inv.status === "error") {
+      const b = document.createElement("button"); b.type = "button"; b.className = "flag";
+      b.textContent = "Application email failed: try again";
+      if (inv.note) b.title = inv.note;
+      b.onclick = () => retryInvite(g, inv, b);
+      box.append(b);
+      if (inv.note) { const t = document.createElement("div"); t.className = "visit"; t.textContent = inv.note; box.append(t); }
+    } else {
+      const t = document.createElement("div"); t.className = "visit";
+      const when = new Date(inv.status === "drafted" ? inv.drafted_at : inv.requested_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      t.textContent = inv.status === "drafted" ? "Application email drafted " + when + ": check Fastmail Drafts" : "Application email being drafted";
+      box.append(t);
+    }
   }
-  const b = document.createElement("button"); b.type = "button"; b.className = "flag";
-  b.textContent = inv ? "Invite failed: try again" : "Ready to apply: draft invite";
-  if (inv && inv.note) b.title = inv.note;
-  b.onclick = () => requestInvite(g, b);
-  return b;
+  return box;
 }
 
-async function requestInvite(g, btn) {
+async function retryInvite(g, inv, btn) {
   clearMsg($("gMsg"));
-  if (!g.email) return msg($("gMsg"), "Add an email for " + fullName(g) + " first (click Edit on their card), then click Ready to apply again.", "bad");
-  if (!confirm("Draft an application invite to " + fullName(g) + " (" + g.email + ")?\n\nThe draft, with the application attached, appears in your Fastmail Drafts within about 5 minutes, and you get an email when it is ready. Nothing goes to the guest until you send it.")) return;
+  if (!g.email) return msg($("gMsg"), "Add an email for " + fullName(g) + " first (click Edit on their card), then try again.", "bad");
   btn.disabled = true;
-  const inv = invites[g.id];
-  const q = inv ? sb.from("application_invites").update({ status: "requested", note: null, requested_at: new Date().toISOString() }).eq("id", inv.id)
-                : sb.from("application_invites").insert({ guest_id: g.id });
-  const { data, error } = await q.select("id");
+  const { data, error } = await sb.from("application_invites").update({ status: "requested", note: null, requested_at: new Date().toISOString() }).eq("id", inv.id).select("id");
   btn.disabled = false;
-  if (error || !data || !data.length) return msg($("gMsg"), "Could not request the invite" + (error ? ": " + error.message : "."), "bad");
+  if (error || !data || !data.length) return msg($("gMsg"), "Could not try again" + (error ? ": " + error.message : "."), "bad");
   await loadGuests(); renderGuests();
-  msg($("gMsg"), "Invite requested for " + fullName(g) + ". The draft will be in your Fastmail Drafts within about 5 minutes.", "good");
+  msg($("gMsg"), "Trying again for " + fullName(g) + ". The draft will be in your Fastmail Drafts within about 5 minutes.", "good");
 }
 
 function renderGuests() {
@@ -603,7 +612,7 @@ async function addVisit(guestId, label) {
   const { data, error } = await sb.from("guest_visits").insert(row).select("id");
   if (error || !data || !data.length) { msg($("gFormMsg"), error ? visitErr(error) : "Could not save the visit.", "bad"); return false; }
   closeGuestForm(); await loadGuests(); renderGuests();
-  msg($("gMsg"), "Visit added for " + label + ".", "good");
+  msg($("gMsg"), "Visit added for " + label + ". An application email will be in your Fastmail Drafts within about 5 minutes.", "good");
   return true;
 }
 
@@ -647,7 +656,7 @@ $("guestForm").addEventListener("submit", async e => {
   btn.disabled = false;
   if (vErr) { await sb.from("guests").delete().eq("id", id); return bad(visitErr(vErr)); }
   closeGuestForm(); await loadGuests(); renderGuests();
-  msg($("gMsg"), "Guest added: " + row.first_name + " " + row.last_name + ".", "good");
+  msg($("gMsg"), "Guest added: " + row.first_name + " " + row.last_name + "." + (row.email ? " A thank-you email with the application will be in your Fastmail Drafts within about 5 minutes." : " Add their email to send them the application."), "good");
 });
 
 async function removeVisit(v) {
