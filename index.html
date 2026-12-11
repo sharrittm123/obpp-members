@@ -65,7 +65,17 @@ textarea{min-height:120px;resize:vertical}
 .empty{padding:28px;border:2px dashed var(--line);border-radius:14px;color:var(--soft)}
 .hidden{display:none!important}
 .note{font-size:15px;color:var(--soft)}
-@media(max-width:600px){header{padding:12px 16px}nav{width:100%}nav button{flex:1}}
+form.card select{width:100%;font:inherit;font-size:17px;min-height:46px;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#guestForm{margin-bottom:28px}
+#gMsg{margin:0 0 18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.ind{font-size:21px;margin:30px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--oak)}.ind span{color:var(--soft);font-weight:500;font-size:16px}
+.ind:first-child{margin-top:0}
+.indus{font-size:14px;font-weight:700}
+.visit{font-size:14px;color:var(--soft)}
+.cardbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}.cardbtns button{min-height:40px;padding:6px 14px;font-size:15px}
+nav button[aria-current=page]{border-color:#ff4d5e}
+@media(max-width:600px){header{padding:12px 16px}nav{width:100%}nav button{flex:1 1 40%}.two{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -73,6 +83,7 @@ textarea{min-height:120px;resize:vertical}
   <div class="brand">Windy City Business Network<small>Member portal</small></div>
   <nav id="nav" class="hidden">
     <button class="ghost" id="navDir" type="button">Member directory</button>
+    <button class="ghost" id="navGuests" type="button">Guests</button>
     <button class="ghost" id="navMe" type="button">My profile</button>
     <button class="ghost" id="navOut" type="button">Log out</button>
   </nav>
@@ -136,6 +147,43 @@ textarea{min-height:120px;resize:vertical}
     <div class="grid" id="grid"></div>
   </section>
 
+  <section id="vGuests" class="hidden">
+    <h1>Guests</h1>
+    <p class="lead">People who have visited a Windy City Business Network referral group, so members can follow up and pass referrals. Only logged-in members can see this page.</p>
+    <div id="guestAdminBar" class="hidden" style="margin-bottom:20px"><button type="button" id="addGuestBtn">Add a guest</button></div>
+    <form class="card hidden" id="guestForm" novalidate>
+      <h2 id="guestFormTitle">Add a guest</h2>
+      <div class="two">
+        <div><label for="gFirst">First name</label><input id="gFirst" maxlength="80" autocomplete="off"></div>
+        <div><label for="gLast">Last name</label><input id="gLast" maxlength="80" autocomplete="off"></div>
+      </div>
+      <label for="gEmail">Email</label><input id="gEmail" type="email" maxlength="200" autocomplete="off">
+      <label for="gPhone">Phone</label><input id="gPhone" type="tel" maxlength="40" autocomplete="off">
+      <label for="gBiz">Business name</label><input id="gBiz" maxlength="160" autocomplete="off">
+      <label for="gInd">Industry <span>(pick an existing one when it fits, so guests sort together)</span></label>
+      <input id="gInd" list="industryList" maxlength="80" autocomplete="off">
+      <datalist id="industryList"></datalist>
+      <div class="two">
+        <div><label for="gGroup">Group they visited</label><select id="gGroup"></select></div>
+        <div><label for="gDate">Date of visit</label><input id="gDate" type="date"></div>
+      </div>
+      <div class="row"><button id="gSave" type="submit">Save guest</button><button class="ghost" type="button" id="gCancel">Cancel</button></div>
+      <p id="gFormMsg" class="msg hidden" role="alert"></p>
+    </form>
+    <div class="tools">
+      <input id="gSearch" type="search" placeholder="Search by name, business or industry" aria-label="Search guests">
+      <select id="gGroupFilter" aria-label="Show guests of"><option value="">All groups</option></select>
+      <select id="gSort" aria-label="Sort guests">
+        <option value="industry">Sort by industry</option>
+        <option value="recent">Most recent visit first</option>
+        <option value="name">Sort by last name</option>
+      </select>
+      <span class="count" id="gCount"></span>
+    </div>
+    <p id="gMsg" class="msg hidden" role="status"></p>
+    <div id="guestList"></div>
+  </section>
+
   <section id="vMe" class="hidden">
     <h1>My profile</h1>
     <p class="lead">This is what other members see in the directory. Only you can change it.</p>
@@ -174,7 +222,8 @@ let me = null, members = [], groups = [], photoUrls = {}, signup = false;
 const groupName = m => (m && m.groups && m.groups.name) || "";
 
 const show = v => {
-  for (const id of ["loading","vAuth","vDir","vMe","vForgot","vNewPass"]) $(id).classList.toggle("hidden", id !== v);
+  for (const id of ["loading","vAuth","vDir","vMe","vForgot","vNewPass","vGuests"]) $(id).classList.toggle("hidden", id !== v);
+  for (const [b, vv] of [["navDir","vDir"],["navGuests","vGuests"],["navMe","vMe"]]) { if (v === vv) $(b).setAttribute("aria-current", "page"); else $(b).removeAttribute("aria-current"); }
   $("nav").classList.toggle("hidden", ["vAuth","loading","vForgot","vNewPass"].includes(v));
   window.scrollTo(0, 0);
 };
@@ -366,6 +415,144 @@ if (window.parent !== window) {
   const tell = () => window.parent.postMessage({ wcbnPortalHeight: document.documentElement.scrollHeight }, "*");
   const heightWatch = new ResizeObserver(tell); heightWatch.observe(document.body);
 }
+// ---------- Guests ----------
+let guests = [], editingGuest = null;
+const isAdmin = () => !!(me && me.is_admin);
+const fmtDate = d => { if (!d) return ""; const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+const todayStr = () => { const t = new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
+const indKey = g => (g.industry || "").trim().toLowerCase();
+const nameKey = g => ((g.last_name || "") + " " + (g.first_name || "")).toLowerCase();
+
+async function loadGuests() {
+  const { data, error } = await sb.from("guests").select("*, groups(name)").order("visit_date", { ascending: false });
+  if (error) { guests = []; $("guestList").innerHTML = ""; $("gCount").textContent = "Could not load guests: " + error.message + ". Please refresh the page."; return false; }
+  guests = data || [];
+  const inds = [...new Map(guests.map(g => [indKey(g), (g.industry || "").trim()])).values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  $("industryList").innerHTML = ""; for (const i of inds) $("industryList").append(new Option(i));
+  return true;
+}
+
+function fillGuestGroups() {
+  const f = $("gGroupFilter"), keep = f.value;
+  f.innerHTML = ""; f.append(new Option("All groups", ""));
+  for (const g of groups) f.append(new Option(g.name, g.id));
+  f.value = groups.some(g => g.id === keep) ? keep : "";
+  f.classList.toggle("hidden", groups.length < 2);
+  const s = $("gGroup"); s.innerHTML = "";
+  for (const g of groups) s.append(new Option(g.name, g.id));
+}
+
+function guestCard(g) {
+  const card = document.createElement("article"); card.className = "member";
+  const n = document.createElement("div"); n.className = "name"; n.textContent = (g.first_name + " " + g.last_name).trim();
+  card.append(n);
+  if (g.business) { const b = document.createElement("div"); b.className = "biz"; b.textContent = g.business; card.append(b); }
+  const ind = document.createElement("div"); ind.className = "indus"; ind.textContent = g.industry; card.append(ind);
+  const v = document.createElement("div"); v.className = "visit";
+  v.textContent = "Guest at " + ((g.groups && g.groups.name) || "a group") + " on " + fmtDate(g.visit_date); card.append(v);
+  const ul = document.createElement("ul"); ul.className = "contact";
+  const add = (label, text, href) => {
+    if (!text) return;
+    const li = document.createElement("li"); const k = document.createElement("b"); k.textContent = label; li.append(k);
+    const a = document.createElement("a"); a.textContent = text; a.href = href; li.append(a); ul.append(li);
+  };
+  add("Phone", g.phone, telHref(g.phone));
+  add("Email", g.email, "mailto:" + g.email);
+  if (ul.children.length) card.append(ul);
+  if (isAdmin()) {
+    const bar = document.createElement("div"); bar.className = "cardbtns";
+    const e = document.createElement("button"); e.type = "button"; e.className = "ghost"; e.textContent = "Edit"; e.onclick = () => openGuestForm(g);
+    const d = document.createElement("button"); d.type = "button"; d.className = "ghost"; d.textContent = "Delete"; d.onclick = () => deleteGuest(g);
+    bar.append(e, d); card.append(bar);
+  }
+  return card;
+}
+
+function renderGuests() {
+  const q = $("gSearch").value.trim().toLowerCase(), gf = $("gGroupFilter").value, sort = $("gSort").value;
+  let list = guests.filter(g => (!gf || g.group_id === gf) && (!q || [g.first_name, g.last_name, g.business, g.industry, g.email, g.phone, g.groups && g.groups.name].join(" ").toLowerCase().includes(q)));
+  if (sort === "recent") list.sort((a, b) => b.visit_date.localeCompare(a.visit_date) || nameKey(a).localeCompare(nameKey(b)));
+  else if (sort === "name") list.sort((a, b) => nameKey(a).localeCompare(nameKey(b)) || b.visit_date.localeCompare(a.visit_date));
+  else list.sort((a, b) => indKey(a).localeCompare(indKey(b)) || nameKey(a).localeCompare(nameKey(b)));
+  const box = $("guestList"); box.innerHTML = "";
+  $("gCount").textContent = list.length + (list.length === 1 ? " guest" : " guests");
+  if (!list.length) {
+    const d = document.createElement("div"); d.className = "empty";
+    d.textContent = q || gf ? "No guests match." : (isAdmin() ? "No guests yet. Click Add a guest to enter the first one." : "No guests have been added yet.");
+    box.append(d); return;
+  }
+  if (sort !== "industry") { const grid = document.createElement("div"); grid.className = "grid"; for (const g of list) grid.append(guestCard(g)); box.append(grid); return; }
+  let key = null, grid = null;
+  for (const g of list) {
+    if (indKey(g) !== key) {
+      key = indKey(g);
+      const n = list.filter(x => indKey(x) === key).length;
+      const h = document.createElement("h2"); h.className = "ind"; h.textContent = (g.industry || "").trim() + " ";
+      const c = document.createElement("span"); c.textContent = "(" + n + ")"; h.append(c);
+      grid = document.createElement("div"); grid.className = "grid";
+      box.append(h, grid);
+    }
+    grid.append(guestCard(g));
+  }
+}
+
+function openGuestForm(g) {
+  editingGuest = g || null;
+  $("guestFormTitle").textContent = g ? "Edit guest" : "Add a guest";
+  $("gFirst").value = g ? g.first_name : ""; $("gLast").value = g ? g.last_name : "";
+  $("gEmail").value = g ? g.email || "" : ""; $("gPhone").value = g ? g.phone || "" : "";
+  $("gBiz").value = g ? g.business || "" : ""; $("gInd").value = g ? g.industry : "";
+  $("gGroup").value = g ? g.group_id : ((me && me.group_id) || (groups[0] && groups[0].id) || "");
+  $("gDate").value = g ? g.visit_date : todayStr();
+  clearMsg($("gFormMsg")); clearMsg($("gMsg"));
+  $("guestForm").classList.remove("hidden"); $("addGuestBtn").classList.add("hidden");
+  $("guestForm").scrollIntoView({ block: "start" }); $("gFirst").focus();
+}
+function closeGuestForm() { editingGuest = null; $("guestForm").classList.add("hidden"); $("addGuestBtn").classList.remove("hidden"); }
+
+$("guestForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const val = id => $(id).value.trim();
+  const row = { first_name: val("gFirst"), last_name: val("gLast"), email: val("gEmail") || null, phone: val("gPhone") || null,
+    business: val("gBiz") || null, industry: val("gInd"), group_id: $("gGroup").value, visit_date: $("gDate").value };
+  const bad = t => msg($("gFormMsg"), t, "bad");
+  if (!row.first_name || !row.last_name) return bad("Please enter the guest's first and last name.");
+  if (!row.industry) return bad("Please enter the guest's industry.");
+  if (!row.group_id) return bad("Please choose the group they visited.");
+  if (!row.visit_date) return bad("Please enter the date of the visit.");
+  if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return bad("That email address does not look right.");
+  const btn = $("gSave"); btn.disabled = true;
+  const q = editingGuest ? sb.from("guests").update(row).eq("id", editingGuest.id) : sb.from("guests").insert(row);
+  const { data, error } = await q.select("id");
+  btn.disabled = false;
+  if (error) return bad(/row-level security|permission/i.test(error.message) ? "Only the portal admin can add or change guests." : "Could not save: " + error.message);
+  if (!data || !data.length) return bad("Could not save. Only the portal admin can add or change guests.");
+  const wasEdit = !!editingGuest;
+  closeGuestForm(); await loadGuests(); renderGuests();
+  msg($("gMsg"), wasEdit ? "Guest updated." : "Guest added: " + row.first_name + " " + row.last_name + ".", "good");
+});
+
+async function deleteGuest(g) {
+  if (!confirm("Delete " + g.first_name + " " + g.last_name + " (visit on " + fmtDate(g.visit_date) + ")? This cannot be undone.")) return;
+  const { data, error } = await sb.from("guests").delete().eq("id", g.id).select("id");
+  if (error || !data || !data.length) return msg($("gMsg"), "Could not delete that guest" + (error ? ": " + error.message : "."), "bad");
+  if (editingGuest && editingGuest.id === g.id) closeGuestForm();
+  await loadGuests(); renderGuests();
+  msg($("gMsg"), "Deleted " + g.first_name + " " + g.last_name + ".", "good");
+}
+
+$("addGuestBtn").onclick = () => openGuestForm(null);
+$("gCancel").onclick = closeGuestForm;
+$("gSearch").addEventListener("input", renderGuests);
+$("gGroupFilter").addEventListener("change", renderGuests);
+$("gSort").addEventListener("change", renderGuests);
+$("navGuests").onclick = async () => {
+  show("vGuests"); clearMsg($("gMsg")); closeGuestForm();
+  fillGuestGroups(); $("guestAdminBar").classList.toggle("hidden", !isAdmin());
+  $("guestList").innerHTML = ""; $("gCount").textContent = "Loading...";
+  if (await loadGuests()) renderGuests();
+};
+
 $("navDir").onclick = $("cancelMe").onclick = () => { renderDir(); show("vDir"); };
 $("navMe").onclick = () => { fillMe(); show("vMe"); };
 $("navOut").onclick = async () => { await sb.auth.signOut(); };
@@ -410,7 +597,7 @@ sb.auth.onAuthStateChange((event, s) => {
   const was = session && session.user.id;
   session = s;
   if (s && (event === "PASSWORD_RECOVERY" || recovering)) { recovering = true; booted = true; clearMsg($("newPassMsg")); show("vNewPass"); return; }
-  if (!s) { members = []; me = null; photoUrls = {}; $("grid").innerHTML = ""; $("count").textContent = ""; $("search").value = ""; setMode(false); show("vAuth"); return; }
+  if (!s) { members = []; me = null; guests = []; $("guestList").innerHTML = ""; photoUrls = {}; $("grid").innerHTML = ""; $("count").textContent = ""; $("search").value = ""; setMode(false); show("vAuth"); return; }
   clearMsg($("authMsg"));
   if (!booted || was !== s.user.id) { booted = true; setTimeout(enter, 0); }
 });
