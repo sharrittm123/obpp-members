@@ -23,7 +23,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 a{color:var(--oak)}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);background:var(--bar);color:#fff;border-bottom:5px solid #c52126}
-.brand{font-weight:800;font-size:20px;line-height:1.1}.brand small{display:block;font-weight:500;font-size:14px;color:#ff5a6b}
+.brand{font-weight:800;font-size:20px;line-height:1.1}.brand img{display:block;height:52px;width:auto;max-width:100%}.brand small{display:block;font-weight:500;font-size:14px;color:#ff5a6b;margin-top:4px}
 header button.ghost{color:#fff;border-color:#5a5a5a}header button.ghost:hover{border-color:#ff4d5e;color:#fff}
 header button:focus-visible{outline-color:#ff4d5e}
 nav{display:flex;flex-wrap:wrap;gap:8px}
@@ -85,7 +85,7 @@ nav button[aria-current=page]{border-color:#ff4d5e}
 </head>
 <body>
 <header>
-  <div class="brand">Windy City Business Network<small>Member portal</small></div>
+  <div class="brand"><img src="logo-white.png" alt="Windy City Business Network" width="196" height="52"><small>Member portal</small></div>
   <nav id="nav" class="hidden">
     <button class="ghost" id="navDir" type="button">Member directory</button>
     <button class="ghost" id="navGuests" type="button">Guests</button>
