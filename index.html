@@ -73,6 +73,10 @@ form.card select{width:100%;font:inherit;font-size:17px;min-height:46px;padding:
 .ind:first-child{margin-top:0}
 .indus{font-size:14px;font-weight:700}
 .visit{font-size:14px;color:var(--soft)}
+.visits{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px;color:var(--soft)}
+.visits b{color:var(--ink);font-weight:700}
+.editvisits{font-size:16px;gap:8px}.editvisits li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.editvisits button{min-height:36px;padding:4px 12px;font-size:15px}
 .cardbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}.cardbtns button{min-height:40px;padding:6px 14px;font-size:15px}
 nav button[aria-current=page]{border-color:#ff4d5e}
 @media(max-width:600px){header{padding:12px 16px}nav{width:100%}nav button{flex:1 1 40%}.two{grid-template-columns:1fr}}
@@ -153,22 +157,30 @@ nav button[aria-current=page]{border-color:#ff4d5e}
     <div id="guestAdminBar" class="hidden" style="margin-bottom:20px"><button type="button" id="addGuestBtn">Add a guest</button></div>
     <form class="card hidden" id="guestForm" novalidate>
       <h2 id="guestFormTitle">Add a guest</h2>
-      <div class="two">
-        <div><label for="gFirst">First name</label><input id="gFirst" maxlength="80" autocomplete="off"></div>
-        <div><label for="gLast">Last name</label><input id="gLast" maxlength="80" autocomplete="off"></div>
+      <div id="gPerson">
+        <div class="two">
+          <div><label for="gFirst">First name</label><input id="gFirst" maxlength="80" autocomplete="off"></div>
+          <div><label for="gLast">Last name</label><input id="gLast" maxlength="80" autocomplete="off"></div>
+        </div>
+        <label for="gEmail">Email</label><input id="gEmail" type="email" maxlength="200" autocomplete="off">
+        <label for="gPhone">Phone</label><input id="gPhone" type="tel" maxlength="40" autocomplete="off">
+        <label for="gBiz">Business name</label><input id="gBiz" maxlength="160" autocomplete="off">
+        <label for="gInd">Industry <span>(pick an existing one when it fits, so guests sort together)</span></label>
+        <input id="gInd" list="industryList" maxlength="80" autocomplete="off">
+        <datalist id="industryList"></datalist>
       </div>
-      <label for="gEmail">Email</label><input id="gEmail" type="email" maxlength="200" autocomplete="off">
-      <label for="gPhone">Phone</label><input id="gPhone" type="tel" maxlength="40" autocomplete="off">
-      <label for="gBiz">Business name</label><input id="gBiz" maxlength="160" autocomplete="off">
-      <label for="gInd">Industry <span>(pick an existing one when it fits, so guests sort together)</span></label>
-      <input id="gInd" list="industryList" maxlength="80" autocomplete="off">
-      <datalist id="industryList"></datalist>
-      <div class="two">
+      <div id="gVisitFields" class="two">
         <div><label for="gGroup">Group they visited</label><select id="gGroup"></select></div>
         <div><label for="gDate">Date of visit</label><input id="gDate" type="date"></div>
       </div>
+      <div id="gVisitsBox" class="hidden">
+        <label>Visits</label>
+        <ul class="visits editvisits" id="gVisitsList"></ul>
+        <p class="note">To add another visit, use Add visit on the guest's card.</p>
+      </div>
       <div class="row"><button id="gSave" type="submit">Save guest</button><button class="ghost" type="button" id="gCancel">Cancel</button></div>
       <p id="gFormMsg" class="msg hidden" role="alert"></p>
+      <div id="gDupBar" class="row hidden"></div>
     </form>
     <div class="tools">
       <input id="gSearch" type="search" placeholder="Search by name, business or industry" aria-label="Search guests">
@@ -416,19 +428,25 @@ if (window.parent !== window) {
   const heightWatch = new ResizeObserver(tell); heightWatch.observe(document.body);
 }
 // ---------- Guests ----------
-let guests = [], editingGuest = null;
+// guests = one row per person; guest_visits = each visit (group + date).
+let guests = [], editingGuest = null, formMode = "new", dupOkKey = "";
 const isAdmin = () => !!(me && me.is_admin);
 const fmtDate = d => { if (!d) return ""; const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 const todayStr = () => { const t = new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
 const indKey = g => (g.industry || "").trim().toLowerCase();
 const nameKey = g => ((g.last_name || "") + " " + (g.first_name || "")).toLowerCase();
+const fullName = g => ((g.first_name || "") + " " + (g.last_name || "")).trim();
+const visitsOf = g => (g.guest_visits || []).slice().sort((a, b) => b.visit_date.localeCompare(a.visit_date));
+const lastVisit = g => (visitsOf(g)[0] || {}).visit_date || "";
+const vGroup = v => (v.groups && v.groups.name) || "a group";
 
 async function loadGuests() {
-  const { data, error } = await sb.from("guests").select("*, groups(name)").order("visit_date", { ascending: false });
+  const { data, error } = await sb.from("guests").select("*, guest_visits(id, group_id, visit_date, groups(name))");
   if (error) { guests = []; $("guestList").innerHTML = ""; $("gCount").textContent = "Could not load guests: " + error.message + ". Please refresh the page."; return false; }
   guests = data || [];
   const inds = [...new Map(guests.map(g => [indKey(g), (g.industry || "").trim()])).values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
   $("industryList").innerHTML = ""; for (const i of inds) $("industryList").append(new Option(i));
+  if (editingGuest) editingGuest = guests.find(g => g.id === editingGuest.id) || null;
   return true;
 }
 
@@ -444,35 +462,40 @@ function fillGuestGroups() {
 
 function guestCard(g) {
   const card = document.createElement("article"); card.className = "member";
-  const n = document.createElement("div"); n.className = "name"; n.textContent = (g.first_name + " " + g.last_name).trim();
-  card.append(n);
+  const n = document.createElement("div"); n.className = "name"; n.textContent = fullName(g); card.append(n);
   if (g.business) { const b = document.createElement("div"); b.className = "biz"; b.textContent = g.business; card.append(b); }
   const ind = document.createElement("div"); ind.className = "indus"; ind.textContent = g.industry; card.append(ind);
-  const v = document.createElement("div"); v.className = "visit";
-  v.textContent = "Guest at " + ((g.groups && g.groups.name) || "a group") + " on " + fmtDate(g.visit_date); card.append(v);
-  const ul = document.createElement("ul"); ul.className = "contact";
+  const vs = visitsOf(g);
+  const ul = document.createElement("ul"); ul.className = "visits";
+  const head = document.createElement("li"); head.textContent = vs.length === 1 ? "Visited once:" : vs.length ? "Visited " + vs.length + " times:" : "No visits recorded"; ul.append(head);
+  for (const v of vs) { const li = document.createElement("li"); const b = document.createElement("b"); b.textContent = fmtDate(v.visit_date); li.append(b, " at " + vGroup(v)); ul.append(li); }
+  card.append(ul);
+  const c = document.createElement("ul"); c.className = "contact";
   const add = (label, text, href) => {
     if (!text) return;
     const li = document.createElement("li"); const k = document.createElement("b"); k.textContent = label; li.append(k);
-    const a = document.createElement("a"); a.textContent = text; a.href = href; li.append(a); ul.append(li);
+    const a = document.createElement("a"); a.textContent = text; a.href = href; li.append(a); c.append(li);
   };
   add("Phone", g.phone, telHref(g.phone));
   add("Email", g.email, "mailto:" + g.email);
-  if (ul.children.length) card.append(ul);
+  if (c.children.length) card.append(c);
   if (isAdmin()) {
     const bar = document.createElement("div"); bar.className = "cardbtns";
-    const e = document.createElement("button"); e.type = "button"; e.className = "ghost"; e.textContent = "Edit"; e.onclick = () => openGuestForm(g);
-    const d = document.createElement("button"); d.type = "button"; d.className = "ghost"; d.textContent = "Delete"; d.onclick = () => deleteGuest(g);
-    bar.append(e, d); card.append(bar);
+    const mk = (t, f) => { const x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = t; x.onclick = f; bar.append(x); };
+    mk("Add visit", () => openGuestForm("visit", g));
+    mk("Edit", () => openGuestForm("edit", g));
+    mk("Delete", () => deleteGuest(g));
+    card.append(bar);
   }
   return card;
 }
 
 function renderGuests() {
   const q = $("gSearch").value.trim().toLowerCase(), gf = $("gGroupFilter").value, sort = $("gSort").value;
-  let list = guests.filter(g => (!gf || g.group_id === gf) && (!q || [g.first_name, g.last_name, g.business, g.industry, g.email, g.phone, g.groups && g.groups.name].join(" ").toLowerCase().includes(q)));
-  if (sort === "recent") list.sort((a, b) => b.visit_date.localeCompare(a.visit_date) || nameKey(a).localeCompare(nameKey(b)));
-  else if (sort === "name") list.sort((a, b) => nameKey(a).localeCompare(nameKey(b)) || b.visit_date.localeCompare(a.visit_date));
+  let list = guests.filter(g => (!gf || (g.guest_visits || []).some(v => v.group_id === gf)) &&
+    (!q || [g.first_name, g.last_name, g.business, g.industry, g.email, g.phone, ...(g.guest_visits || []).map(vGroup)].join(" ").toLowerCase().includes(q)));
+  if (sort === "recent") list.sort((a, b) => lastVisit(b).localeCompare(lastVisit(a)) || nameKey(a).localeCompare(nameKey(b)));
+  else if (sort === "name") list.sort((a, b) => nameKey(a).localeCompare(nameKey(b)));
   else list.sort((a, b) => indKey(a).localeCompare(indKey(b)) || nameKey(a).localeCompare(nameKey(b)));
   const box = $("guestList"); box.innerHTML = "";
   $("gCount").textContent = list.length + (list.length === 1 ? " guest" : " guests");
@@ -496,52 +519,115 @@ function renderGuests() {
   }
 }
 
-function openGuestForm(g) {
-  editingGuest = g || null;
-  $("guestFormTitle").textContent = g ? "Edit guest" : "Add a guest";
+function renderEditVisits() {
+  const ul = $("gVisitsList"); ul.innerHTML = "";
+  const vs = editingGuest ? visitsOf(editingGuest) : [];
+  for (const v of vs) {
+    const li = document.createElement("li");
+    const t = document.createElement("span"); t.textContent = fmtDate(v.visit_date) + " at " + vGroup(v); li.append(t);
+    if (vs.length > 1) {
+      const x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = "Remove";
+      x.onclick = () => removeVisit(v); li.append(x);
+    }
+    ul.append(li);
+  }
+}
+
+// mode: "new" (person + first visit), "visit" (another visit for g), "edit" (person details + visit list)
+function openGuestForm(mode, g) {
+  formMode = mode; editingGuest = g || null; dupOkKey = "";
+  $("guestFormTitle").textContent = mode === "new" ? "Add a guest" : mode === "visit" ? "Add a visit for " + fullName(g) : "Edit " + fullName(g);
+  $("gPerson").classList.toggle("hidden", mode === "visit");
+  $("gVisitFields").classList.toggle("hidden", mode === "edit");
+  $("gVisitsBox").classList.toggle("hidden", mode !== "edit");
+  $("gSave").textContent = mode === "visit" ? "Save visit" : mode === "edit" ? "Save changes" : "Save guest";
   $("gFirst").value = g ? g.first_name : ""; $("gLast").value = g ? g.last_name : "";
   $("gEmail").value = g ? g.email || "" : ""; $("gPhone").value = g ? g.phone || "" : "";
   $("gBiz").value = g ? g.business || "" : ""; $("gInd").value = g ? g.industry : "";
-  $("gGroup").value = g ? g.group_id : ((me && me.group_id) || (groups[0] && groups[0].id) || "");
-  $("gDate").value = g ? g.visit_date : todayStr();
-  clearMsg($("gFormMsg")); clearMsg($("gMsg"));
+  $("gGroup").value = (me && me.group_id) || (groups[0] && groups[0].id) || "";
+  $("gDate").value = todayStr();
+  if (mode === "edit") renderEditVisits();
+  clearMsg($("gFormMsg")); clearMsg($("gMsg")); $("gDupBar").classList.add("hidden");
   $("guestForm").classList.remove("hidden"); $("addGuestBtn").classList.add("hidden");
-  $("guestForm").scrollIntoView({ block: "start" }); $("gFirst").focus();
+  $("guestForm").scrollIntoView({ block: "start" });
+  (mode === "visit" ? $("gDate") : $("gFirst")).focus();
 }
-function closeGuestForm() { editingGuest = null; $("guestForm").classList.add("hidden"); $("addGuestBtn").classList.remove("hidden"); }
+function closeGuestForm() { editingGuest = null; formMode = "new"; $("guestForm").classList.add("hidden"); $("addGuestBtn").classList.remove("hidden"); $("gDupBar").classList.add("hidden"); }
+
+const visitErr = e => /duplicate|unique/i.test(e.message) ? "That visit (same group and date) is already on their card." : /row-level security|permission/i.test(e.message) ? "Only the portal admin can add or change guests." : "Could not save: " + e.message;
+
+async function addVisit(guestId, label) {
+  const row = { guest_id: guestId, group_id: $("gGroup").value, visit_date: $("gDate").value };
+  if (!row.group_id || !row.visit_date) { msg($("gFormMsg"), "Please choose the group and the date of the visit.", "bad"); return false; }
+  const { data, error } = await sb.from("guest_visits").insert(row).select("id");
+  if (error || !data || !data.length) { msg($("gFormMsg"), error ? visitErr(error) : "Could not save the visit.", "bad"); return false; }
+  closeGuestForm(); await loadGuests(); renderGuests();
+  msg($("gMsg"), "Visit added for " + label + ".", "good");
+  return true;
+}
 
 $("guestForm").addEventListener("submit", async e => {
   e.preventDefault();
+  const bad = t => msg($("gFormMsg"), t, "bad");
+  const btn = $("gSave");
+  if (formMode === "visit") { btn.disabled = true; await addVisit(editingGuest.id, fullName(editingGuest)); btn.disabled = false; return; }
   const val = id => $(id).value.trim();
   const row = { first_name: val("gFirst"), last_name: val("gLast"), email: val("gEmail") || null, phone: val("gPhone") || null,
-    business: val("gBiz") || null, industry: val("gInd"), group_id: $("gGroup").value, visit_date: $("gDate").value };
-  const bad = t => msg($("gFormMsg"), t, "bad");
+    business: val("gBiz") || null, industry: val("gInd") };
   if (!row.first_name || !row.last_name) return bad("Please enter the guest's first and last name.");
   if (!row.industry) return bad("Please enter the guest's industry.");
-  if (!row.group_id) return bad("Please choose the group they visited.");
-  if (!row.visit_date) return bad("Please enter the date of the visit.");
   if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return bad("That email address does not look right.");
-  const btn = $("gSave"); btn.disabled = true;
-  const q = editingGuest ? sb.from("guests").update(row).eq("id", editingGuest.id) : sb.from("guests").insert(row);
-  const { data, error } = await q.select("id");
+  if (formMode === "edit") {
+    btn.disabled = true;
+    const { data, error } = await sb.from("guests").update(row).eq("id", editingGuest.id).select("id");
+    btn.disabled = false;
+    if (error || !data || !data.length) return bad(error ? visitErr(error) : "Could not save. Only the portal admin can change guests.");
+    closeGuestForm(); await loadGuests(); renderGuests();
+    return msg($("gMsg"), "Guest updated.", "good");
+  }
+  // New guest: if this person is already on the list, offer to add the visit to their card instead.
+  if (!$("gGroup").value || !$("gDate").value) return bad("Please choose the group and the date of the visit.");
+  const key = (row.email || "").toLowerCase() + "|" + (row.first_name + " " + row.last_name).toLowerCase();
+  const dup = guests.find(g => (row.email && (g.email || "").toLowerCase() === row.email.toLowerCase()) || fullName(g).toLowerCase() === (row.first_name + " " + row.last_name).toLowerCase());
+  if (dup && dupOkKey !== key) {
+    bad(fullName(dup) + (dup.business ? " (" + dup.business + ")" : "") + " is already on the guest list. Add this visit to their card instead?");
+    const bar = $("gDupBar"); bar.innerHTML = ""; bar.classList.remove("hidden");
+    const y = document.createElement("button"); y.type = "button"; y.textContent = "Add visit to their card";
+    y.onclick = async () => { y.disabled = true; await addVisit(dup.id, fullName(dup)); y.disabled = false; };
+    const no = document.createElement("button"); no.type = "button"; no.className = "ghost"; no.textContent = "No, this is a different person";
+    no.onclick = () => { dupOkKey = key; bar.classList.add("hidden"); $("guestForm").requestSubmit(); };
+    bar.append(y, no); return;
+  }
+  btn.disabled = true;
+  const { data, error } = await sb.from("guests").insert(row).select("id");
+  if (error || !data || !data.length) { btn.disabled = false; return bad(error ? visitErr(error) : "Could not save. Only the portal admin can add guests."); }
+  const id = data[0].id;
+  const { error: vErr } = await sb.from("guest_visits").insert({ guest_id: id, group_id: $("gGroup").value, visit_date: $("gDate").value });
   btn.disabled = false;
-  if (error) return bad(/row-level security|permission/i.test(error.message) ? "Only the portal admin can add or change guests." : "Could not save: " + error.message);
-  if (!data || !data.length) return bad("Could not save. Only the portal admin can add or change guests.");
-  const wasEdit = !!editingGuest;
+  if (vErr) { await sb.from("guests").delete().eq("id", id); return bad(visitErr(vErr)); }
   closeGuestForm(); await loadGuests(); renderGuests();
-  msg($("gMsg"), wasEdit ? "Guest updated." : "Guest added: " + row.first_name + " " + row.last_name + ".", "good");
+  msg($("gMsg"), "Guest added: " + row.first_name + " " + row.last_name + ".", "good");
 });
 
+async function removeVisit(v) {
+  if (!confirm("Remove the visit on " + fmtDate(v.visit_date) + " at " + vGroup(v) + "?")) return;
+  const { data, error } = await sb.from("guest_visits").delete().eq("id", v.id).select("id");
+  if (error || !data || !data.length) return msg($("gFormMsg"), "Could not remove that visit" + (error ? ": " + error.message : "."), "bad");
+  await loadGuests(); renderGuests(); renderEditVisits();
+  msg($("gFormMsg"), "Visit removed.", "good");
+}
+
 async function deleteGuest(g) {
-  if (!confirm("Delete " + g.first_name + " " + g.last_name + " (visit on " + fmtDate(g.visit_date) + ")? This cannot be undone.")) return;
+  const n = (g.guest_visits || []).length;
+  if (!confirm("Delete " + fullName(g) + " and their " + (n === 1 ? "visit" : n + " visits") + "? This cannot be undone.")) return;
   const { data, error } = await sb.from("guests").delete().eq("id", g.id).select("id");
   if (error || !data || !data.length) return msg($("gMsg"), "Could not delete that guest" + (error ? ": " + error.message : "."), "bad");
   if (editingGuest && editingGuest.id === g.id) closeGuestForm();
   await loadGuests(); renderGuests();
-  msg($("gMsg"), "Deleted " + g.first_name + " " + g.last_name + ".", "good");
+  msg($("gMsg"), "Deleted " + fullName(g) + ".", "good");
 }
 
-$("addGuestBtn").onclick = () => openGuestForm(null);
+$("addGuestBtn").onclick = () => openGuestForm("new", null);
 $("gCancel").onclick = closeGuestForm;
 $("gSearch").addEventListener("input", renderGuests);
 $("gGroupFilter").addEventListener("change", renderGuests);
