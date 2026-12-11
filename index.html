@@ -97,7 +97,7 @@ textarea{min-height:120px;resize:vertical}
       <div class="row"><button id="authBtn" type="submit">Log in</button></div>
       <p id="authMsg" class="msg hidden" role="alert"></p>
       <p class="switch" id="switchLine">New member? <button type="button" id="toSignup">Create an account</button></p>
-      <p class="switch note" id="forgotLine">Forgot your password? Ask Michel and she will reset it for you.</p>
+      <p class="switch note" id="forgotLine">Forgot your password?</p>
     </form>
   </section>
 
@@ -185,10 +185,10 @@ function setMode(isSignup) {
 function friendly(err) {
   const t = (err && err.message) || String(err);
   if (/join code/i.test(t) || /Database error saving new user/i.test(t)) return "That group join code is not correct. Check with your group for the current code.";
-  if (/Invalid login/i.test(t)) return "That email and password do not match. Try again, or ask Michel to reset your password.";
+  if (/Invalid login/i.test(t)) return "That email and password do not match. Try again, or ask your group leader to reset your password.";
   if (/already registered|already been registered/i.test(t)) return "There is already an account for that email. Use Log in instead.";
   if (/Password should be/i.test(t)) return "Please choose a password of at least 8 characters.";
-  if (/Email not confirmed/i.test(t)) return "Your email is not confirmed yet. Ask Michel to confirm your account.";
+  if (/Email not confirmed/i.test(t)) return "Your email is not confirmed yet. Ask your group leader to confirm your account.";
   if (/valid email|invalid format/i.test(t)) return "Please enter a valid email address.";
   return "Something went wrong: " + t;
 }
@@ -326,7 +326,7 @@ $("meForm").addEventListener("submit", async e => {
     }
     const { data: saved, error } = await sb.from("members").update(row).eq("id", uid).select("id");
     if (error) throw error;
-    if (!saved || !saved.length) throw new Error("Your profile could not be found. Please log out and back in, or ask Michel.");
+    if (!saved || !saved.length) throw new Error("Your profile could not be found. Please log out and back in, or ask your group leader.");
     if (file && oldPath) await sb.storage.from(BUCKET).remove([oldPath]);
     await loadMembers(); fillMe(); renderDir();
     msg($("meMsg"), "Saved. Your profile is updated in the directory.", "good");
