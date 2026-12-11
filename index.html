@@ -73,6 +73,7 @@ form.card select{width:100%;font:inherit;font-size:17px;min-height:46px;padding:
 .ind:first-child{margin-top:0}
 .indus{font-size:14px;font-weight:700}
 .visit{font-size:14px;color:var(--soft)}
+.flag{align-self:flex-start;background:var(--btn);color:#fff;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
 .visits{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px;color:var(--soft)}
 .visits b{color:var(--ink);font-weight:700}
 .editvisits{font-size:16px;gap:8px}.editvisits li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
@@ -463,6 +464,7 @@ function fillGuestGroups() {
 function guestCard(g) {
   const card = document.createElement("article"); card.className = "member";
   const n = document.createElement("div"); n.className = "name"; n.textContent = fullName(g); card.append(n);
+  if ((g.guest_visits || []).length >= 2) { const f = document.createElement("div"); f.className = "flag"; f.textContent = "Ready to apply"; card.append(f); }
   if (g.business) { const b = document.createElement("div"); b.className = "biz"; b.textContent = g.business; card.append(b); }
   const ind = document.createElement("div"); ind.className = "indus"; ind.textContent = g.industry; card.append(ind);
   const vs = visitsOf(g);
