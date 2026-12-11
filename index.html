@@ -97,7 +97,31 @@ textarea{min-height:120px;resize:vertical}
       <div class="row"><button id="authBtn" type="submit">Log in</button></div>
       <p id="authMsg" class="msg hidden" role="alert"></p>
       <p class="switch" id="switchLine">New member? <button type="button" id="toSignup">Create an account</button></p>
-      <p class="switch note" id="forgotLine">Forgot your password?</p>
+      <p class="switch" id="forgotLine">Forgot your password? <button type="button" id="toForgot">Reset it by email</button></p>
+    </form>
+  </section>
+
+  <section id="vForgot" class="hidden">
+    <h1>Reset your password</h1>
+    <p class="lead">Enter the email you log in with. We will email you a link to choose a new password.</p>
+    <form class="card" id="forgotForm" novalidate>
+      <label for="fEmail">Email</label>
+      <input id="fEmail" type="email" autocomplete="email" required>
+      <div class="row"><button id="forgotBtn" type="submit">Email me a reset link</button><button class="ghost" type="button" id="forgotBack">Back to log in</button></div>
+      <p id="forgotMsg" class="msg hidden" role="status"></p>
+    </form>
+  </section>
+
+  <section id="vNewPass" class="hidden">
+    <h1>Choose a new password</h1>
+    <p class="lead">Pick a password of at least 8 characters. You will use it from now on.</p>
+    <form class="card" id="newPassForm" novalidate>
+      <label for="nPass">New password</label>
+      <input id="nPass" type="password" autocomplete="new-password" required>
+      <label for="nPass2">Type it again</label>
+      <input id="nPass2" type="password" autocomplete="new-password" required>
+      <div class="row"><button id="newPassBtn" type="submit">Save new password</button></div>
+      <p id="newPassMsg" class="msg hidden" role="alert"></p>
     </form>
   </section>
 
@@ -150,8 +174,8 @@ let me = null, members = [], groups = [], photoUrls = {}, signup = false;
 const groupName = m => (m && m.groups && m.groups.name) || "";
 
 const show = v => {
-  for (const id of ["loading","vAuth","vDir","vMe"]) $(id).classList.toggle("hidden", id !== v);
-  $("nav").classList.toggle("hidden", v === "vAuth" || v === "loading");
+  for (const id of ["loading","vAuth","vDir","vMe","vForgot","vNewPass"]) $(id).classList.toggle("hidden", id !== v);
+  $("nav").classList.toggle("hidden", ["vAuth","loading","vForgot","vNewPass"].includes(v));
   window.scrollTo(0, 0);
 };
 const msg = (el, text, kind) => { el.textContent = text; el.className = "msg " + kind; };
@@ -185,7 +209,7 @@ function setMode(isSignup) {
 function friendly(err) {
   const t = (err && err.message) || String(err);
   if (/join code/i.test(t) || /Database error saving new user/i.test(t)) return "That group join code is not correct. Check with your group for the current code.";
-  if (/Invalid login/i.test(t)) return "That email and password do not match. Try again, or ask your group leader to reset your password.";
+  if (/Invalid login/i.test(t)) return "That email and password do not match. Try again, or click Reset it by email below.";
   if (/already registered|already been registered/i.test(t)) return "There is already an account for that email. Use Log in instead.";
   if (/Password should be/i.test(t)) return "Please choose a password of at least 8 characters.";
   if (/Email not confirmed/i.test(t)) return "Your email is not confirmed yet. Ask your group leader to confirm your account.";
@@ -346,8 +370,37 @@ $("navDir").onclick = $("cancelMe").onclick = () => { renderDir(); show("vDir");
 $("navMe").onclick = () => { fillMe(); show("vMe"); };
 $("navOut").onclick = async () => { await sb.auth.signOut(); };
 
-let session = null, booted = false;
+$("toForgot").onclick = () => { $("fEmail").value = $("aEmail").value.trim(); clearMsg($("forgotMsg")); show("vForgot"); };
+$("forgotBack").onclick = () => { clearMsg($("authMsg")); show("vAuth"); };
+$("forgotForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("fEmail").value.trim(), btn = $("forgotBtn");
+  if (!email) return msg($("forgotMsg"), "Please enter your email.", "bad");
+  btn.disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  btn.disabled = false;
+  if (error && /rate limit|too many|seconds/i.test(error.message)) return msg($("forgotMsg"), "Please wait a minute before asking for another link.", "bad");
+  if (error && /valid email|invalid format/i.test(error.message)) return msg($("forgotMsg"), "Please enter a valid email address.", "bad");
+  // Same answer whether or not the email has an account, so the page never reveals who is a member.
+  msg($("forgotMsg"), "If that email has an account, a reset link is on its way. Check your spam folder too. The link works once.", "good");
+});
+$("newPassForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p1 = $("nPass").value, p2 = $("nPass2").value, btn = $("newPassBtn");
+  if (p1.length < 8) return msg($("newPassMsg"), "Please choose a password of at least 8 characters.", "bad");
+  if (p1 !== p2) return msg($("newPassMsg"), "The two passwords do not match.", "bad");
+  btn.disabled = true;
+  const { error } = await sb.auth.updateUser({ password: p1 });
+  btn.disabled = false;
+  if (error) return msg($("newPassMsg"), /different from the old/i.test(error.message) ? "Please choose a password different from your old one." : friendly(error), "bad");
+  $("nPass").value = $("nPass2").value = "";
+  recovering = false; history.replaceState(null, "", location.pathname);
+  await enter();
+});
+
+let session = null, booted = false, recovering = /type=recovery/.test(location.hash);
 async function enter() {
+  if (recovering) return;
   if (!(await loadMembers())) { show("vDir"); return; }
   const incomplete = !me || !me.business;
   if (incomplete) { fillMe(); show("vMe"); msg($("meMsg"), "Welcome. Add your business details and a photo, then press Save.", "good"); }
@@ -356,12 +409,18 @@ async function enter() {
 sb.auth.onAuthStateChange((event, s) => {
   const was = session && session.user.id;
   session = s;
+  if (s && (event === "PASSWORD_RECOVERY" || recovering)) { recovering = true; booted = true; clearMsg($("newPassMsg")); show("vNewPass"); return; }
   if (!s) { members = []; me = null; photoUrls = {}; $("grid").innerHTML = ""; $("count").textContent = ""; $("search").value = ""; setMode(false); show("vAuth"); return; }
   clearMsg($("authMsg"));
   if (!booted || was !== s.user.id) { booted = true; setTimeout(enter, 0); }
 });
 setMode(false);
-sb.auth.getSession().then(({ data }) => { if (!data.session) show("vAuth"); });
+const linkError = /error_code=|error=/.test(location.hash);
+sb.auth.getSession().then(({ data }) => {
+  if (data.session) return;
+  show("vAuth");
+  if (linkError) { recovering = false; msg($("authMsg"), "That reset link has expired or was already used. Click \"Reset it by email\" to get a new one.", "bad"); history.replaceState(null, "", location.pathname); }
+});
 }
 </script>
 </body>
